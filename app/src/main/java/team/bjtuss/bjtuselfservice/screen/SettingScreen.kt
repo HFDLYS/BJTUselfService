@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import dev.jeziellago.compose.markdowntext.MarkdownText
 import kotlinx.coroutines.launch
 import team.bjtuss.bjtuselfservice.MainApplication.Companion.appContext
+import team.bjtuss.bjtuselfservice.classroom.ClassroomPreferences
 import team.bjtuss.bjtuselfservice.R
 import team.bjtuss.bjtuselfservice.StudentAccountManager
 import team.bjtuss.bjtuselfservice.database.AppDatabase
@@ -70,6 +71,7 @@ import team.bjtuss.bjtuselfservice.repository.fetchLatestRelease
 import team.bjtuss.bjtuselfservice.statemanager.AppEvent
 import team.bjtuss.bjtuselfservice.statemanager.AppEventManager
 import team.bjtuss.bjtuselfservice.statemanager.AuthenticatorManager
+import team.bjtuss.bjtuselfservice.statemanager.LoginDialog
 import team.bjtuss.bjtuselfservice.ui.theme.Theme
 import team.bjtuss.bjtuselfservice.viewmodel.MainViewModel
 import java.time.Instant
@@ -88,6 +90,15 @@ import java.io.InputStream
 fun SettingScreen(mainViewModel: MainViewModel) {
     val studentInfo = StudentAccountManager.getInstance().studentInfo
     val settingViewModel = mainViewModel.settingViewModel
+    val classroomPreferences = remember { ClassroomPreferences(appContext) }
+    val classroomUnlocked by classroomPreferences.unlocked.collectAsState(initial = false)
+    val classroomScope = rememberCoroutineScope()
+    var showSchoolLogin by remember { mutableStateOf(false) }
+    val schoolCredentials by AuthenticatorManager.credentials.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(studentInfo.value) {
+        if (studentInfo.value != null) showSchoolLogin = false
+    }
+    if (showSchoolLogin) LoginDialog(schoolCredentials, onLater = { showSchoolLogin = false })
 
     // Collect all settings states at once
     val autoSyncGradeEnable by settingViewModel.autoSyncGradeEnable.collectAsState()
@@ -116,6 +127,17 @@ fun SettingScreen(mainViewModel: MainViewModel) {
             )
         }
 
+        if (classroomUnlocked) item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("教室画面入口已解锁", style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { classroomScope.launch { classroomPreferences.unlock(false) } }) { Text("重新隐藏入口") }
+                }
+            }
+        }
+        item {
+            TextButton(onClick = { showSchoolLogin = true }) { Text(if (studentInfo.value == null) "登录学校账号以获取课表等校内数据" else "重新登录学校账号") }
+        }
         // User profile section
         item {
             SettingItem(
@@ -577,7 +599,7 @@ fun LinkSettingItem(
 @Composable
 fun CheckForUpdateSettingItem() {
     val versionName =
-        appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
+        appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName.orEmpty()
     var versionLatest by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var showDialog by remember { mutableStateOf(false) }

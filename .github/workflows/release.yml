@@ -30,6 +30,8 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build Unsigned Release APK
+        env:
+          BJTUFREEC_APP_TOKEN: ${{ secrets.BJTUFREEC_APP_TOKEN }}
         run: ./gradlew :app:assembleRelease
 
       - name: Get Build Tools Version & Rename

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -7,17 +9,30 @@ plugins {
     id("com.google.dagger.hilt.android")
 }
 
+val classroomLocal = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val classroomToken = providers.environmentVariable("BJTUFREEC_APP_TOKEN").orNull
+    ?: classroomLocal.getProperty("BJTUFREEC_APP_TOKEN", "")
+require(classroomToken.isBlank() || Regex("[A-Za-z0-9_-]{43,512}").matches(classroomToken)) {
+    "BJTUFREEC_APP_TOKEN must be a URL-safe random capability token"
+}
+fun buildConfigString(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+
 android {
     namespace = "team.bjtuss.bjtuselfservice"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "team.bjtuss.bjtuselfservice"
         minSdk = 28
         targetSdk = 34
-        versionCode = 11
-        versionName = "v1.8.1"
+        versionCode = 12
+        versionName = "v1.9.0"
 
+        buildConfigField("String", "FREEC_API_BASE_URL", buildConfigString("https://cdn13.koimune.com/"))
+        buildConfigField("String", "FREEC_APP_TOKEN", buildConfigString(classroomToken))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -46,6 +61,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     splits {
         abi {
@@ -56,7 +72,17 @@ android {
     }
 }
 
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst { check(classroomToken.isNotBlank()) { "Set BJTUFREEC_APP_TOKEN in Actions Secrets or ignored local.properties before releasing" } }
+}
+
 dependencies {
+    val media3 = "1.8.0"
+    implementation("androidx.media3:media3-exoplayer:$media3")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3")
+    implementation("androidx.media3:media3-ui:$media3")
+    implementation("androidx.media3:media3-datasource-okhttp:$media3")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.6.1")
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -70,6 +96,7 @@ dependencies {
     implementation(libs.androidx.room.common)
     testImplementation(libs.junit)
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

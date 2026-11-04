@@ -56,6 +56,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -112,7 +113,7 @@ import team.bjtuss.bjtuselfservice.viewmodel.MainViewModel
 import team.bjtuss.bjtuselfservice.viewmodel.MainViewModelFactory
 import team.bjtuss.bjtuselfservice.viewmodel.SettingViewModel
 import team.bjtuss.bjtuselfservice.viewmodel.StatusViewModel
-import team.bjtuss.bjtuselfservice.web.ClassroomCapacityService
+import team.bjtuss.bjtuselfservice.classroom.ClassroomPreferences
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -165,6 +166,7 @@ class MainActivity : ComponentActivity() {
             )
             val dynamicColorEnable by settingViewModel.dynamicColorEnable.collectAsState()
             val appState by AppStateManager.appState.collectAsState()
+            var deferSchoolLogin by rememberSaveable { mutableStateOf(false) }
             val credentials by AuthenticatorManager.credentials.collectAsState()
             val currentTheme by mainViewModel.settingViewModel.currentTheme.collectAsState()
             val checkUpdate by settingViewModel.checkUpdateEnable.collectAsState()
@@ -199,9 +201,9 @@ class MainActivity : ComponentActivity() {
                             CheckUpdate()
                         }
 
-                        if (appState == AppState.Logout || appState == AppState.Error) {
+                        if (!deferSchoolLogin && (appState == AppState.Logout || appState == AppState.Error)) {
 
-                            LoginDialog(credentials)
+                            LoginDialog(credentials, onLater = { deferSchoolLogin = true })
                         }
 
                         App(mainViewModel, hasBackground = bitmap != null)
@@ -219,7 +221,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun CheckUpdate() {
     val versionName =
-        appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
+        appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName.orEmpty()
     var versionLatest by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var showDialog by remember { mutableStateOf(false) }
@@ -488,7 +490,9 @@ fun AppNavigation(
                                 clickSequence.removeAt(0)
                             }
                             if (clickSequence.toList() == answer) {
-                                ClassroomCapacityService.ok = true
+                                coroutineScope.launch {
+                                    ClassroomPreferences(MainApplication.appContext).unlock(true)
+                                }
                             }
                             coroutineScope.launch {
                                 pagerState.animateScrollToPage(

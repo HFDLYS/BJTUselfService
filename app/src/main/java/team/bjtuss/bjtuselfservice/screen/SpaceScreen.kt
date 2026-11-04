@@ -107,7 +107,7 @@ private val spaces = listOf(
     Space("考试安排", "考试时间与地点", Icons.Default.EventNote, RouteManager.ExamSchedule),
     Space("作业", "待办、提交与成绩", Icons.Default.Assignment, RouteManager.HomeWork),
     Space("课件", "课程资源库", Icons.Default.Folder, RouteManager.Courseware),
-    Space("教室人数评估", "空闲教室与实时人数", Icons.Default.Apartment, RouteManager.Building),
+    Space("教室空间", "找教室、看人数与历史趋势", Icons.Default.Apartment, RouteManager.Building),
     Space("其他功能", "校历、成绩单等", Icons.Default.Apps, RouteManager.OtherFunction),
 )
 

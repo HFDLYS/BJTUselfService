@@ -29,7 +29,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -316,13 +318,17 @@ object AppStateManager {
 
 
 @Composable
-fun LoginDialog(credentials: Credentials) {
+fun LoginDialog(credentials: Credentials, onLater: (() -> Unit)? = null) {
+    var submitted by remember { mutableStateOf(false) }
     var username by remember(credentials) { mutableStateOf(credentials.username) }
     var password by remember(credentials) { mutableStateOf(credentials.password) }
     val loginState by AppStateManager.appState.collectAsState()
 
+    LaunchedEffect(loginState, submitted) {
+        if (submitted && loginState == AppState.Idle) onLater?.invoke()
+    }
     AlertDialog(
-        onDismissRequest = {},
+        onDismissRequest = { onLater?.invoke() },
         title = null, // 移除默认标题，在自定义内容中添加更美观的标题
         text = {
             Column(
@@ -367,8 +373,10 @@ fun LoginDialog(credentials: Credentials) {
                     onPasswordChange = { password = it })
             }
         },
+        dismissButton = { if (onLater != null) TextButton(onClick = onLater) { Text("稍后登录") } },
         confirmButton = {
             LoginButton(enabled = username.isNotBlank() && password.isNotBlank(), onClick = {
+                submitted = true
                 AppEventManager.sendEvent(
                     AppEvent.LoginRequest(
                         Credentials(username, password)
@@ -379,7 +387,7 @@ fun LoginDialog(credentials: Credentials) {
         shape = RoundedCornerShape(16.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         properties = DialogProperties(
-            dismissOnBackPress = false, dismissOnClickOutside = false
+            dismissOnBackPress = onLater != null, dismissOnClickOutside = false
         )
     )
 }
