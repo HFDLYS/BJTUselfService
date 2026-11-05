@@ -51,6 +51,7 @@ fun SpaceBuildingScreen(open: (String) -> Unit) {
 
 @Composable
 fun SpaceRoomsScreen(buildingName: String, schoolViewModel: ClassroomViewModel) {
+    SchoolScheduleSyncEffect(schoolViewModel)
     val model: SpaceViewModel = viewModel()
     val state by model.state.collectAsStateWithLifecycle()
     val school by schoolViewModel.classroomMap.collectAsStateWithLifecycle()
@@ -244,7 +245,7 @@ fun SpaceRoomsScreen(buildingName: String, schoolViewModel: ClassroomViewModel) 
                             text = { Text("刷新学校课表") },
                             onClick = {
                                 sortExpanded = false
-                                schoolViewModel.refreshClassroomMap()
+                                schoolViewModel.refreshClassroomMap(force = true)
                             },
                         )
                     }

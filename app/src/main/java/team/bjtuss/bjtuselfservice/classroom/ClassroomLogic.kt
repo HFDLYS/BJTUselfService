@@ -69,8 +69,7 @@ fun currentSchoolSlot(): Int {
 }
 
 fun isSchoolSnapshotCurrent(savedAt: Long?, now: Long): Boolean {
-    if (savedAt == null || now - savedAt !in -60_000..1_800_000) return false
-    val zone = ZoneId.of("Asia/Shanghai")
-    return Instant.ofEpochMilli(savedAt).atZone(zone).toLocalDate() ==
-        Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    return savedAt != null &&
+        savedAt <= now + 60_000 &&
+        schoolWeekStart(savedAt) == schoolWeekStart(now)
 }

@@ -136,6 +136,7 @@ fun CourseScheduleScreen(
 ) {
     val courseScheduleViewModel = mainViewModel.courseScheduleViewModel
     val classroomViewModel = mainViewModel.classroomViewModel
+    team.bjtuss.bjtuselfservice.classroom.SchoolScheduleSyncEffect(classroomViewModel)
     val storedCurrentWeek by DataStoreRepository.getCurrentWeek().collectAsState(0)
     LaunchedEffect(Unit) {
         courseScheduleViewModel.syncDataAndClearChange()

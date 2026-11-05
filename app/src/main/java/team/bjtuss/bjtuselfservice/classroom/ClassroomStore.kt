@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -114,14 +116,49 @@ abstract class ClassroomDao {
     }
 }
 
-@Database(entities = [CachedBuilding::class, CachedRoom::class], version = 1, exportSchema = false)
+@Database(
+    entities =
+        [
+            CachedBuilding::class,
+            CachedRoom::class,
+            CachedSchoolWeek::class,
+            CachedSchoolSlot::class,
+        ],
+    version = 2,
+    exportSchema = false,
+)
 abstract class ClassroomDatabase : RoomDatabase() {
     abstract fun dao(): ClassroomDao
 
+    abstract fun schoolWeeks(): SchoolWeekDao
+
     companion object {
-        fun create(context: Context) =
-            Room.databaseBuilder(context, ClassroomDatabase::class.java, "classroom_service.db")
-                .build() // Deliberately separate from grades and school timetable.
+        @Volatile private var instance: ClassroomDatabase? = null
+        val MIGRATION_1_2 =
+            object : Migration(1, 2) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `school_weeks` (`weekStart` TEXT NOT NULL, `academicWeek` INTEGER NOT NULL, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`weekStart`))"
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `school_slots` (`weekStart` TEXT NOT NULL, `roomName` TEXT NOT NULL, `day` INTEGER NOT NULL, `slot` INTEGER NOT NULL, `status` INTEGER NOT NULL, PRIMARY KEY(`weekStart`, `roomName`, `day`, `slot`))"
+                    )
+                }
+            }
+
+        fun create(context: Context): ClassroomDatabase =
+            instance
+                ?: synchronized(this) {
+                    instance
+                        ?: Room.databaseBuilder(
+                                context.applicationContext,
+                                ClassroomDatabase::class.java,
+                                "classroom_service.db",
+                            )
+                            .addMigrations(MIGRATION_1_2)
+                            .build()
+                            .also { instance = it }
+                }
     }
 }
 

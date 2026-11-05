@@ -43,12 +43,18 @@ class ClassroomLogicTest {
     }
 
     @Test
-    fun yesterdaySchoolSnapshotCannotRecommendTodaysRooms() {
+    fun schoolSnapshotRemainsValidAcrossDaysButNotAcrossWeeks() {
         val beforeMidnight = java.time.Instant.parse("2026-11-04T15:59:00Z").toEpochMilli()
         val afterMidnight = java.time.Instant.parse("2026-11-04T16:01:00Z").toEpochMilli()
-        assertFalse(isSchoolSnapshotCurrent(beforeMidnight, afterMidnight))
+        assertTrue(isSchoolSnapshotCurrent(beforeMidnight, afterMidnight))
         assertTrue(isSchoolSnapshotCurrent(afterMidnight, afterMidnight + 60_000))
-        assertFalse(isSchoolSnapshotCurrent(afterMidnight, afterMidnight + 1_800_001))
+        assertTrue(isSchoolSnapshotCurrent(afterMidnight, afterMidnight + 1_800_001))
+        assertFalse(
+            isSchoolSnapshotCurrent(
+                beforeMidnight,
+                java.time.Instant.parse("2026-11-08T16:00:00Z").toEpochMilli(),
+            )
+        )
     }
 
     @Test

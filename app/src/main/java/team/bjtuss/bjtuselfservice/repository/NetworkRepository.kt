@@ -6,6 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
 import team.bjtuss.bjtuselfservice.StudentAccountManager
+import team.bjtuss.bjtuselfservice.classroom.SchoolWeek
+import team.bjtuss.bjtuselfservice.classroom.SchoolScheduleRepository
 import team.bjtuss.bjtuselfservice.controller.NetworkRequestQueue
 import team.bjtuss.bjtuselfservice.entity.CourseEntity
 import team.bjtuss.bjtuselfservice.entity.ExamScheduleEntity
@@ -20,15 +22,12 @@ object NetworkRepository {
     private val studentAccountManager = StudentAccountManager.getInstance()
 
 
-    suspend fun getClassroomMap(): Map<String, MutableList<Int>>? {
-        val result = requestQueue.enqueueLowPriorityQueue("ClassroomMap") {
-            studentAccountManager.getClassroom().await()
-        }
-        return result.getOrElse { error ->
-            Log.e("NetworkRepository", "Error fetching classroom map: ${error.message}")
-            emptyMap()
-        }
-    }
+    suspend fun fetchClassroomWeek(): SchoolWeek = requestQueue.enqueueLowPriorityQueue("ClassroomWeek") {
+        studentAccountManager.getClassroomWeek().await()
+    }.getOrThrow()
+
+    suspend fun getClassroomMap(): Map<String, List<Int>> =
+        SchoolScheduleRepository.instance.cached()?.forToday(System.currentTimeMillis()) ?: emptyMap()
 
 
     suspend fun getExamScheduleList(): List<ExamScheduleEntity> {

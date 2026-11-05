@@ -18,6 +18,7 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
 import okhttp3.OkHttpClient;
+import team.bjtuss.bjtuselfservice.classroom.SchoolWeek;
 import team.bjtuss.bjtuselfservice.entity.CourseEntity;
 import team.bjtuss.bjtuselfservice.entity.ExamScheduleEntity;
 import team.bjtuss.bjtuselfservice.entity.GradeEntity;
@@ -382,29 +383,20 @@ public class StudentAccountManager {
     }
 
     public CompletableFuture<Map<String, List<Integer>>> getClassroom() {
-        CompletableFuture<Map<String, List<Integer>>> Future = new CompletableFuture<>();
-        checkIsLogin().thenAccept(isLogin -> {
-            if (isLogin) {
-                MisDataManager.getClassroom(client, new WebCallback<Map<String, List<Integer>>>() {
-                    @Override
-                    public void onResponse(Map<String, List<Integer>> resp) {
-                        Future.complete(resp);
-                    }
+        return getClassroomWeek().thenApply(week -> week.forToday(System.currentTimeMillis()));
+    }
 
-                    @Override
-                    public void onFailure(int code) {
-                        if (code == 0) {
-                            Future.completeExceptionally(new Exception("No connection"));
-                        } else if (code == 1) {
-                            Future.completeExceptionally(new Exception("Rate limit exceeded"));
-                        }
-                    }
-                });
-            } else {
-                Future.completeExceptionally(new Exception("Not loginAa"));
-            }
+    public CompletableFuture<SchoolWeek> getClassroomWeek() {
+        CompletableFuture<SchoolWeek> future = new CompletableFuture<>();
+        checkIsLogin().whenComplete((isLogin, error) -> {
+            if (error != null) { future.completeExceptionally(error); return; }
+            if (!Boolean.TRUE.equals(isLogin)) { future.completeExceptionally(new Exception("Not loginAa")); return; }
+            MisDataManager.getClassroomWeek(client, new WebCallback<SchoolWeek>() {
+                @Override public void onResponse(SchoolWeek week) { future.complete(week); }
+                @Override public void onFailure(int code) { future.completeExceptionally(new Exception(code == 0 ? "No connection" : "School schedule unavailable")); }
+            });
         });
-        return Future;
+        return future;
     }
 
     public String getStuId() {

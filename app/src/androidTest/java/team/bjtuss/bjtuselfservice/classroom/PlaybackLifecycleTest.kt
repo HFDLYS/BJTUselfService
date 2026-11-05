@@ -2,6 +2,7 @@ package team.bjtuss.bjtuselfservice.classroom
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -53,7 +54,9 @@ class PlaybackLifecycleTest {
                 FreecClient(server.url("/").toString(), "test-app-token", allowHttpForTests = true)
             compose.setContent { MaterialTheme { RoomPlayback(1, api) } }
             compose.waitUntil(5_000) {
-                compose.onAllNodesWithText("开始观看").fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithText("开始观看").fetchSemanticsNodes().any {
+                    !it.config.contains(SemanticsProperties.Disabled)
+                }
             }
             compose.onNodeWithText("开始观看").performClick()
             compose.waitUntil(5_000) { created.get() == 1 }

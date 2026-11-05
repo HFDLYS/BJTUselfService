@@ -33,6 +33,8 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 import team.bjtuss.bjtuselfservice.StudentAccountManager;
+import team.bjtuss.bjtuselfservice.classroom.SchoolWeek;
+import team.bjtuss.bjtuselfservice.classroom.SchoolWeekKt;
 import team.bjtuss.bjtuselfservice.entity.CourseEntity;
 import team.bjtuss.bjtuselfservice.entity.ExamScheduleEntity;
 import team.bjtuss.bjtuselfservice.entity.GradeEntity;
@@ -395,97 +397,77 @@ public class MisDataManager {
         });
     }
 
-    public static void getClassroom(OkHttpClient client, WebCallback<Map<String, List<Integer>>> ResCallback) {
-        String url = "https://aa.bjtu.edu.cn/classroom/timeholdresult/room_view/";
-        try {
-            Thread.sleep(DATA_REQUEST_DELAY_MS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            ResCallback.onFailure(0);
-            return;
-        }
-        Request request = new Request.Builder()
-                .url(url)
-                .header("Host", "aa.bjtu.edu.cn")
-                .build();
-        client.newCall(request).enqueue(new Callback() {
-            @Override
-            public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                ResCallback.onFailure(0);
-            }
+    public static void getClassroom(OkHttpClient client, WebCallback<Map<String, List<Integer>>> callback) {
+        getClassroomWeek(client, new WebCallback<SchoolWeek>() {
+            @Override public void onResponse(SchoolWeek week) { callback.onResponse(week.forToday(System.currentTimeMillis())); }
+            @Override public void onFailure(int code) { callback.onFailure(code); }
+        });
+    }
 
-            @Override
-            public void onResponse(@NonNull Call call, @NonNull Response response) {
-                String url = response.request().url().toString();
-                Log.d("ClassroomMap", "入口页响应: code=" + response.code() + ", url=" + url);
-                response.close();
-                if (url.contains("https://aa.bjtu.edu.cn/classroom/timeholdresult/room_view/?zc=")) {
-                    int nowWeek = Integer.parseInt(url.split("zc=")[1].split("&")[0]);
-                    url += "&page=1&perpage=500";
-                    try {
-                        Thread.sleep(DATA_REQUEST_DELAY_MS);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        ResCallback.onFailure(0);
-                        return;
+    public static void getClassroomWeek(OkHttpClient client, WebCallback<SchoolWeek> callback) {
+        try { Thread.sleep(DATA_REQUEST_DELAY_MS); }
+        catch (InterruptedException error) { Thread.currentThread().interrupt(); callback.onFailure(0); return; }
+        String weekStart = SchoolWeekKt.schoolWeekStart(System.currentTimeMillis());
+        Request entry = new Request.Builder().url("https://aa.bjtu.edu.cn/classroom/timeholdresult/room_view/")
+                .header("Host", "aa.bjtu.edu.cn").build();
+        client.newCall(entry).enqueue(new Callback() {
+            @Override public void onFailure(@NonNull Call call, @NonNull IOException error) { callback.onFailure(0); }
+            @Override public void onResponse(@NonNull Call call, @NonNull Response response) {
+                final HttpUrl url = response.request().url();
+                final int academicWeek;
+                try (Response ignored = response) {
+                    if (!response.isSuccessful() || !url.host().equals("aa.bjtu.edu.cn") ||
+                            !url.encodedPath().equals("/classroom/timeholdresult/room_view/")) {
+                        callback.onFailure(1); return;
                     }
-                    Request request = new Request.Builder()
-                            .url(url)
-                            .header("Host", "aa.bjtu.edu.cn")
-                            .build();
-                    client.newCall(request).enqueue(new Callback() {
-                        @Override
-                        public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                            Log.d(
-                                    "ClassroomMap",
-                                    "数据页响应: code=" + response.code() + ", url=" + response.request().url()
-                            );
-                            try {
-                                if (response.body() == null) {
-                                    ResCallback.onFailure(1);
-                                    return;
-                                }
-                                Document doc = Jsoup.parse(response.body().string());
-                                Element table = doc.selectFirst("table");
-                                if (table == null) {
-                                    ResCallback.onFailure(1);
-                                    return;
-                                }
-                                Map<String, List<Integer>> classroomMap = new HashMap<>();
-                                classroomMap.put("nowWeek", List.of(nowWeek));
-                                Elements rows = table.select("tr");
-                                Calendar calendar = Calendar.getInstance();
-                                int dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK);
-                                int index = (dayOfWeek == Calendar.SUNDAY) ? 6 : (dayOfWeek - 2);
-                                for (int i = 2; i < rows.size(); i++) {
-                                    Element row = rows.get(i);
-                                    Elements cols = row.select("td");
-                                    if (cols.isEmpty()) {
-                                        continue;
-                                    }
-                                    Element colName = cols.get(0);
-                                    String classroomName = colName.text();
-                                    classroomName = classroomName.split(" ")[0];
-                                    List<Integer> classroomList = parseClassroomSlots(cols, index);
-                                    classroomMap.put(classroomName, classroomList);
-                                }
-                                ResCallback.onResponse(classroomMap);
-                            } catch (Exception e) {
-                                Log.e("ClassroomMap", "Failed to parse classroom table", e);
-                                ResCallback.onFailure(1);
-                            }
+                    academicWeek = Integer.parseInt(Objects.requireNonNull(url.queryParameter("zc")));
+                } catch (Exception error) { callback.onFailure(1); return; }
+                try { Thread.sleep(DATA_REQUEST_DELAY_MS); }
+                catch (InterruptedException error) { Thread.currentThread().interrupt(); callback.onFailure(0); return; }
+                HttpUrl dataUrl = url.newBuilder().setQueryParameter("page", "1").setQueryParameter("perpage", "500").build();
+                Request data = new Request.Builder().url(dataUrl).header("Host", "aa.bjtu.edu.cn").build();
+                client.newCall(data).enqueue(new Callback() {
+                    @Override public void onFailure(@NonNull Call call, @NonNull IOException error) { callback.onFailure(0); }
+                    @Override public void onResponse(@NonNull Call call, @NonNull Response response) {
+                        try (Response ignored = response) {
+                            if (!response.isSuccessful() || response.body() == null) { callback.onFailure(1); return; }
+                            long receivedAt = System.currentTimeMillis();
+                            if (!SchoolWeekKt.schoolWeekStart(receivedAt).equals(weekStart)) { callback.onFailure(1); return; }
+                            callback.onResponse(parseClassroomWeek(response.body().string(), academicWeek, weekStart, receivedAt));
+                        } catch (Exception error) {
+                            Log.w("ClassroomMap", "整周课表解析失败");
+                            callback.onFailure(1);
                         }
-
-                        @Override
-                        public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                            ResCallback.onFailure(0);
-                        }
-                    });
-                } else {
-                    ResCallback.onFailure(1);
-                }
+                    }
+                });
             }
         });
+    }
+
+    static SchoolWeek parseClassroomWeek(String html, int academicWeek, String weekStart, long fetchedAt) {
+        Element table = Jsoup.parse(html).selectFirst("table");
+        if (table == null) throw new IllegalArgumentException("Missing classroom table");
+        Map<String, List<Integer>> rooms = new HashMap<>();
+        Elements rows = table.select("tr");
+        boolean recognized = false;
+        for (int i = 2; i < rows.size(); i++) {
+            Elements cols = rows.get(i).select("td");
+            if (cols.size() < 50) continue;
+            String name = cols.get(0).text().trim().split("\\s+")[0];
+            if (name.isEmpty()) continue;
+            List<Integer> values = new ArrayList<>(49);
+            for (int day = 0; day < 7; day++) values.addAll(parseClassroomSlots(cols, day));
+            for (int value : values) if (value >= 0) recognized = true;
+            List<Integer> previous = rooms.get(name);
+            if (previous != null) {
+                for (int slot = 0; slot < 49; slot++) {
+                    if (!previous.get(slot).equals(values.get(slot))) values.set(slot, -1);
+                }
+            }
+            rooms.put(name, values);
+        }
+        if (rooms.isEmpty() || !recognized) throw new IllegalArgumentException("Unrecognized weekly classroom table");
+        return new SchoolWeek(weekStart, academicWeek, fetchedAt, rooms);
     }
 
     public static void getStatus(OkHttpClient client, WebCallback<StudentAccountManager.Status> ResCallback) {
