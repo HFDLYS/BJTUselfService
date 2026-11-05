@@ -2,10 +2,7 @@
 
 package team.bjtuss.bjtuselfservice.classroom
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.pm.ActivityInfo
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -19,8 +16,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
@@ -41,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
+import team.bjtuss.bjtuselfservice.R
 
 /** Scope every manifest, key and segment request before attaching a playback credential. */
 internal fun playbackDataSource(api: FreecClient, session: PlaybackSession): DataSource.Factory {
@@ -271,11 +267,7 @@ internal fun RoomPlayback(roomId: Int, api: FreecClient = ClassroomRepository.in
         }
     }
     if (fullscreen && player != null) {
-        LandscapePlaybackOrientation()
-        Dialog(
-            onDismissRequest = { fullscreen = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
+        FullscreenPlaybackWindow(onDismissRequest = { fullscreen = false }) {
             Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Black) {
                 Box(Modifier.safeDrawingPadding()) {
                     NativePlayer(requireNotNull(player), Modifier.fillMaxSize())
@@ -293,35 +285,20 @@ internal fun RoomPlayback(roomId: Int, api: FreecClient = ClassroomRepository.in
 }
 
 @Composable
-private fun LandscapePlaybackOrientation() {
-    val activity = LocalContext.current.findActivity()
-    DisposableEffect(activity) {
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? =
-    when (this) {
-        is Activity -> this
-        is ContextWrapper -> baseContext.findActivity()
-        else -> null
-    }
-
-@Composable
 private fun NativePlayer(player: ExoPlayer, modifier: Modifier) {
     AndroidView(
         modifier = modifier,
         factory = { context ->
-            PlayerView(context).apply {
-                layoutParams =
-                    ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                    )
-                this.player = player
-                keepScreenOn = true
-            }
+            (LayoutInflater.from(context).inflate(R.layout.classroom_player, null) as PlayerView)
+                .apply {
+                    layoutParams =
+                        ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
+                    this.player = player
+                    keepScreenOn = true
+                }
         },
         update = { it.player = player },
         onRelease = {

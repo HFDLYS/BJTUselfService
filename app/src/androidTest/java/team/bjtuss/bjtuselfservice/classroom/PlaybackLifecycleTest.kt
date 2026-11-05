@@ -52,7 +52,9 @@ class PlaybackLifecycleTest {
         try {
             val api =
                 FreecClient(server.url("/").toString(), "test-app-token", allowHttpForTests = true)
-            compose.setContent { MaterialTheme { RoomPlayback(1, api) } }
+            compose.setContent {
+                MaterialTheme { ClassroomContentWindow({}) { RoomPlayback(1, api) } }
+            }
             compose.waitUntil(5_000) {
                 compose.onAllNodesWithText("开始观看").fetchSemanticsNodes().any {
                     !it.config.contains(SemanticsProperties.Disabled)
