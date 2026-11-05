@@ -30,9 +30,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import team.bjtuss.bjtuselfservice.utils.ClassroomPlanner
-import team.bjtuss.bjtuselfservice.utils.PlannerResult
-import team.bjtuss.bjtuselfservice.utils.PlannerRoom
 import team.bjtuss.bjtuselfservice.viewmodel.ClassroomViewModel
 
 @Composable
@@ -75,7 +72,7 @@ fun SpaceRoomsScreen(buildingName: String, schoolViewModel: ClassroomViewModel) 
     var slots by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var roomId by rememberSaveable { mutableStateOf<Int?>(null) }
     var heatmap by remember { mutableStateOf(false) }
-    var plan by remember { mutableStateOf<PlannerResult?>(null) }
+    var showPlan by rememberSaveable { mutableStateOf(false) }
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(buildingName) { model.selectBuilding(buildingName) }
@@ -189,21 +186,7 @@ fun SpaceRoomsScreen(buildingName: String, schoolViewModel: ClassroomViewModel) 
                     slots = emptySet()
                 },
                 filter = { showFilter = true },
-                plan = {
-                    plan =
-                        ClassroomPlanner.plan(
-                            state.rooms
-                                .filter { floor == null || it.floor == floor }
-                                .map { PlannerRoom(it.name, it.capacity, it.floor) },
-                            state.rooms
-                                .mapNotNull { room ->
-                                    matchingSlots[room.id]?.let { room.name to it }
-                                }
-                                .toMap(),
-                            slots.toList(),
-                            minCapacity.toIntOrNull() ?: 0,
-                        )
-                },
+                plan = { showPlan = true },
                 refresh = { model.refresh() },
             )
             Row(
@@ -306,6 +289,14 @@ fun SpaceRoomsScreen(buildingName: String, schoolViewModel: ClassroomViewModel) 
                 showFilter = false
             },
         )
+    if (showPlan)
+        ClassroomPlanDialog(
+            buildingName = buildingName,
+            rooms = state.rooms,
+            schoolSlots = matchingSlots,
+            onClose = { showPlan = false },
+            openRoom = { roomId = it },
+        )
     if (selected != null)
         RoomDetail(
             selected,
@@ -316,30 +307,6 @@ fun SpaceRoomsScreen(buildingName: String, schoolViewModel: ClassroomViewModel) 
             onClose = { roomId = null },
         )
     if (heatmap) HeatmapDialog(state.buildingId ?: -1) { heatmap = false }
-    plan?.let { result ->
-        AlertDialog(
-            onDismissRequest = { plan = null },
-            title = { Text("教室规划") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    when (result) {
-                        is PlannerResult.Failure -> Text(result.reason)
-                        is PlannerResult.Success -> {
-                            Text("共爬 ${result.floorChanges} 层 · 依据学校课表")
-                            result.steps.forEach {
-                                Text("第 ${it.slot + 1} 节  ${it.room} · ${it.floor} 层")
-                            }
-                            Text(
-                                "当前人数仅供参考，不预测未来占用。楼层未知的教室已排除。",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { plan = null }) { Text("完成") } },
-        )
-    }
 }
 
 @Composable
