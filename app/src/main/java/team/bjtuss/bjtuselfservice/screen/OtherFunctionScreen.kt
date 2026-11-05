@@ -130,6 +130,8 @@ fun OtherFunctionScreen() {
                     }
                 }
 
+                // 校历下载暂不可用，先隐藏入口。
+                /*
                 // School Calendar Card
                 item {
                     FunctionCard(
@@ -148,6 +150,7 @@ fun OtherFunctionScreen() {
                         }
                     )
                 }
+                */
 
                 // Grade List Card
                 item {

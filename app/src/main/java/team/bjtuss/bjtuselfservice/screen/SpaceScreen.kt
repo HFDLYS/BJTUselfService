@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,8 +18,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EventNote
@@ -47,69 +50,84 @@ fun SpaceScreen(navController: NavController) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(spaces) { space ->
-            SpaceCard(space) { navController.navigate(space.route) }
-        }
+        items(spaces) { space -> SpaceCard(space) { navController.navigate(space.route) } }
     }
 }
 
 @Composable
 private fun SpaceCard(space: Space, onClick: () -> Unit) {
+    val highlighted = space.route == RouteManager.Building
+    val colors = MaterialTheme.colorScheme
+    val container = if (highlighted) colors.primary else colors.surface
+    val titleColor = if (highlighted) colors.onPrimary else colors.onSurface
+    val subtitleColor =
+        if (highlighted) colors.onPrimary.copy(alpha = 0.85f) else colors.onSurfaceVariant
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = container),
+        border = BorderStroke(1.dp, if (highlighted) colors.primary else colors.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = space.icon,
-                    contentDescription = space.title,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(26.dp),
-                )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier =
+                        Modifier.size(46.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (highlighted) colors.onPrimary.copy(alpha = 0.14f)
+                                else colors.primaryContainer
+                            ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = space.icon,
+                        contentDescription = space.title,
+                        tint = if (highlighted) colors.onPrimary else colors.primary,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+                if (highlighted) {
+                    Spacer(Modifier.weight(1f))
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = space.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = titleColor,
                 )
                 Text(
                     text = space.subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = subtitleColor,
                 )
             }
         }
     }
 }
 
-private val spaces = listOf(
-    Space("成绩", "成绩、均分与变动", Icons.Default.School, RouteManager.Grade),
-    Space("课程表", "本周课程安排", Icons.Default.CalendarMonth, RouteManager.CourseSchedule),
-    Space("考试安排", "考试时间与地点", Icons.Default.EventNote, RouteManager.ExamSchedule),
-    Space("作业", "待办、提交与成绩", Icons.Default.Assignment, RouteManager.HomeWork),
-    Space("课件", "课程资源库", Icons.Default.Folder, RouteManager.Courseware),
-    Space("教室空间", "找教室、看人数与历史趋势", Icons.Default.Apartment, RouteManager.Building),
-    Space("其他功能", "校历、成绩单等", Icons.Default.Apps, RouteManager.OtherFunction),
-)
+private val spaces =
+    listOf(
+        Space("成绩", "成绩、均分与变动", Icons.Default.School, RouteManager.Grade),
+        Space("课程表", "本周课程安排", Icons.Default.CalendarMonth, RouteManager.CourseSchedule),
+        Space("考试安排", "考试时间与地点", Icons.Default.EventNote, RouteManager.ExamSchedule),
+        Space("作业", "待办、提交与成绩", Icons.Default.Assignment, RouteManager.HomeWork),
+        Space("课件", "课程资源库", Icons.Default.Folder, RouteManager.Courseware),
+        Space("教室空间", "空闲教室、人数与趋势", Icons.Default.Apartment, RouteManager.Building),
+        Space("其他功能", "成绩单下载", Icons.Default.Apps, RouteManager.OtherFunction),
+    )
 
 private data class Space(
     val title: String,
