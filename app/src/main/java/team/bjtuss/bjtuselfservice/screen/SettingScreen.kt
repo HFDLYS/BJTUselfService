@@ -68,7 +68,7 @@ import team.bjtuss.bjtuselfservice.classroom.ClassroomPreferences
 import team.bjtuss.bjtuselfservice.R
 import team.bjtuss.bjtuselfservice.StudentAccountManager
 import team.bjtuss.bjtuselfservice.database.AppDatabase
-import team.bjtuss.bjtuselfservice.repository.fetchLatestRelease
+import team.bjtuss.bjtuselfservice.update.rememberAppUpdateModel
 import team.bjtuss.bjtuselfservice.statemanager.AppEvent
 import team.bjtuss.bjtuselfservice.statemanager.AppEventManager
 import team.bjtuss.bjtuselfservice.statemanager.AuthenticatorManager
@@ -606,174 +606,16 @@ fun LinkSettingItem(
 
 @Composable
 fun CheckForUpdateSettingItem() {
-    val versionName =
-        appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName.orEmpty()
-    var versionLatest by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    var showDialog by remember { mutableStateOf(false) }
-    var isChecking by remember { mutableStateOf(false) }
-    var updateMessage by remember { mutableStateOf("") }
-    var updateMarkdown by remember { mutableStateOf("") }
-    var downloadUrl by remember { mutableStateOf<String?>(null) }
-
-    SettingItemBase(
-        onClick = {
-            showDialog = true
-            scope.launch {
-                isChecking = true
-                try {
-                    val release = fetchLatestRelease()
-                    release?.let {
-                        val instant = Instant.parse(it.publishedAt)
-                        val localDateTime = instant.atZone(ZoneId.systemDefault())
-                        updateMessage = "发布时间: ${
-                            localDateTime.format(
-                                DateTimeFormatter.ofPattern(
-                                    "yyyy年M月d日 HH:mm",
-                                    Locale.getDefault()
-                                )
-                            )
-                        }"
-                        updateMarkdown = it.body ?: ""
-                        versionLatest = it.tagName
-                        downloadUrl = it.htmlUrl
-                    } ?: run {
-                        updateMessage = "检查失败，请稍后再试"
-                    }
-                } catch (e: Exception) {
-                    updateMessage = "检查失败: ${e.message}"
-                } finally {
-                    isChecking = false
-                }
-            }
-        }
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    val updater = rememberAppUpdateModel()
+    SettingItemBase(onClick = { updater.check(manual = true) }) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_code),
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+                Icon(painterResource(R.drawable.ic_code), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(16.dp))
-                Text(
-                    text = "检查更新",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                Text("检查更新", style = MaterialTheme.typography.titleMedium)
             }
-            Text(
-                text = "当前版本: $versionName",
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Text("当前版本: ${updater.installedVersion}", style = MaterialTheme.typography.bodyMedium)
         }
-    }
-
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            confirmButton = {
-                downloadUrl?.let { url ->
-                    if (versionLatest.isNotEmpty() && (versionName < versionLatest)) {
-                        Button(
-                            onClick = {
-                                showDialog = false
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                appContext.startActivity(intent)
-                            }
-                        ) {
-                            Text("前往下载")
-                        }
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDialog = false }) {
-                    if (versionLatest.isNotEmpty() && (versionName < versionLatest)) {
-                        Text("人习于枸且非一日")
-                    } else Text("关闭")
-                }
-            },
-            text = {
-                if (isChecking) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator()
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text("正在检查更新...")
-                        }
-                    }
-                } else {
-                    Column {
-                        if (versionLatest.isNotEmpty() && (versionName < versionLatest)) {
-                            Text(
-                                "发现新版本 $versionLatest",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                updateMessage,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(200.dp)
-                                    .background(
-                                        MaterialTheme.colorScheme.surfaceVariant,
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .padding(12.dp)
-                            ) {
-                                LazyColumn {
-                                    item {
-                                        MarkdownText(
-                                            markdown = updateMarkdown
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            Text(
-                                "当前版本: $versionName",
-                                style = MaterialTheme.typography.titleLarge,
-                            )
-                            if (versionLatest.isNotEmpty()) {
-                                Text(
-                                    "最新版本: $versionLatest",
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    "您已经使用最新版本!",
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(updateMessage)
-                        }
-                    }
-                }
-            },
-            title = { Text("检查更新") }
-        )
     }
 }
 

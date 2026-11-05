@@ -85,7 +85,7 @@ import dev.jeziellago.compose.markdowntext.MarkdownText
 import kotlinx.coroutines.launch
 import team.bjtuss.bjtuselfservice.MainApplication.Companion.appContext
 import team.bjtuss.bjtuselfservice.RouteManager.ClassroomDetection
-import team.bjtuss.bjtuselfservice.repository.fetchLatestRelease
+import team.bjtuss.bjtuselfservice.update.AppUpdateHost
 import team.bjtuss.bjtuselfservice.screen.BuildingScreen
 import team.bjtuss.bjtuselfservice.screen.ClassroomScreen
 import team.bjtuss.bjtuselfservice.screen.CourseScheduleScreen
@@ -197,9 +197,7 @@ class MainActivity : ComponentActivity() {
                         color = if (bitmap != null) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.background,
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        if (checkUpdate) {
-                            CheckUpdate()
-                        }
+                        AppUpdateHost(autoCheck = checkUpdate)
 
                         if (!deferSchoolLogin && (appState == AppState.Logout || appState == AppState.Error)) {
 
@@ -217,79 +215,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@SuppressLint("CoroutineCreationDuringComposition")
-@Composable
-fun CheckUpdate() {
-    val versionName =
-        appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName.orEmpty()
-    var versionLatest by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-    var showDialog by remember { mutableStateOf(false) }
-    var updateMessage by remember { mutableStateOf("") }
-    var downloadUrl by remember { mutableStateOf<String?>(null) }
-    var updateMarkdown by remember { mutableStateOf("") }
-    var hasChecked by remember { mutableStateOf(false) }
-
-    scope.launch {
-        if (hasChecked) return@launch
-        hasChecked = true
-        val release = fetchLatestRelease()
-        updateMessage = release?.let {
-            val instant = Instant.parse(it.publishedAt)
-            val localDateTime = instant.atZone(ZoneId.systemDefault())
-            "发布时间: ${
-                localDateTime.format(
-                    DateTimeFormatter.ofPattern(
-                        "yyyy年M月d日 HH:mm", Locale.getDefault()
-                    )
-                )
-            }"
-        } ?: "检查失败，请稍后再试"
-        updateMarkdown = release?.body ?: ""
-        versionLatest = release?.tagName ?: ""
-        downloadUrl = release?.htmlUrl
-        if (versionLatest.isNotEmpty() && (versionName < versionLatest)) showDialog = true
-    }
-
-    if (showDialog) {
-        AlertDialog(onDismissRequest = { showDialog = false }, confirmButton = {
-            downloadUrl?.let { url ->
-                Button(onClick = {
-                    showDialog = false
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    appContext.startActivity(intent)
-                }) {
-                    Text("前往下载")
-                }
-            }
-        }, dismissButton = {
-            TextButton(onClick = { showDialog = false }) {
-                Text("人习于枸且非一日")
-            }
-        }, text = {
-            Column {
-                Text(
-                    "发现新版本${versionLatest}！",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                )
-                Text(
-                    updateMessage, style = MaterialTheme.typography.bodyLarge
-                )
-                LazyColumn {
-                    item {
-                        MarkdownText(
-                            markdown = updateMarkdown
-                        )
-                    }
-                }
-            }
-        }, title = { Text("检查更新") })
-    }
-}
 
 
 @Composable
