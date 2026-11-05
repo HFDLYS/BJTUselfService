@@ -458,7 +458,7 @@ fun AppNavigation(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = 16.dp, start = 16.dp, end = 16.dp),
+                .padding(top = 4.dp, bottom = 8.dp, start = 24.dp, end = 24.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -466,7 +466,7 @@ fun AppNavigation(
                 val isSelected = targetPage == index
                 Box(
                     modifier = Modifier
-                        .size(width = 96.dp, height = 64.dp)
+                        .size(width = 72.dp, height = 48.dp)
                         .let { 
                             if (hasBackground && LocalHazeState.current != null)
                                 it.hazeChild(LocalHazeState.current!!, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), style = HazeStyle(tint = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.05f), blurRadius = 4.dp))
@@ -516,17 +516,7 @@ fun AppNavigation(
                                 if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = pageItem.title, 
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
-                            color = if (hasBackground) {
-                                if (isSelected) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f)
-                            } else {
-                                if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
+
                     }
                 }
             }

@@ -2,6 +2,10 @@
 
 package team.bjtuss.bjtuselfservice.classroom
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -93,6 +97,7 @@ internal fun RoomPlayback(roomId: Int, api: FreecClient = ClassroomRepository.in
             if (event == Lifecycle.Event.ON_RESUME) active = true
             if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
                 active = false
+                fullscreen = false
                 playing = false // Returning to foreground requires an explicit start.
                 releaseCurrentPlayer?.invoke()
                 player = null
@@ -143,6 +148,7 @@ internal fun RoomPlayback(roomId: Int, api: FreecClient = ClassroomRepository.in
             }
         }
     }
+    LaunchedEffect(player) { if (player == null) fullscreen = false }
     val current = session
     DisposableEffect(current?.id, active) {
         val instance =
@@ -264,7 +270,8 @@ internal fun RoomPlayback(roomId: Int, api: FreecClient = ClassroomRepository.in
             }
         }
     }
-    if (fullscreen && player != null)
+    if (fullscreen && player != null) {
+        LandscapePlaybackOrientation()
         Dialog(
             onDismissRequest = { fullscreen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -282,7 +289,24 @@ internal fun RoomPlayback(roomId: Int, api: FreecClient = ClassroomRepository.in
                 }
             }
         }
+    }
 }
+
+@Composable
+private fun LandscapePlaybackOrientation() {
+    val activity = LocalContext.current.findActivity()
+    DisposableEffect(activity) {
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
 
 @Composable
 private fun NativePlayer(player: ExoPlayer, modifier: Modifier) {

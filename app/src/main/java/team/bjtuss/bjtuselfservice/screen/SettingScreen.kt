@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -127,14 +128,6 @@ fun SettingScreen(mainViewModel: MainViewModel) {
             )
         }
 
-        if (classroomUnlocked) item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("教室画面入口已解锁", style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = { classroomScope.launch { classroomPreferences.unlock(false) } }) { Text("重新隐藏入口") }
-                }
-            }
-        }
         item {
             TextButton(onClick = { showSchoolLogin = true }) { Text(if (studentInfo.value == null) "登录学校账号以获取课表等校内数据" else "重新登录学校账号") }
         }
@@ -207,6 +200,21 @@ fun SettingScreen(mainViewModel: MainViewModel) {
 
         item {
             CustomBackgroundSettingItem(settingViewModel)
+        }
+
+        if (classroomUnlocked) item {
+            SettingItem(
+                title = "隐藏教室画面入口",
+                iconContent = {
+                    Icon(
+                        imageVector = Icons.Default.VisibilityOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                },
+                onClick = { classroomScope.launch { classroomPreferences.unlock(false) } },
+            )
         }
 
         // Auto sync settings section

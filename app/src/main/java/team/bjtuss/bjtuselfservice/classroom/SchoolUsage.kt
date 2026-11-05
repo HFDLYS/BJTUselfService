@@ -17,30 +17,33 @@ enum class SchoolUsage(val code: Int, val title: String, val argb: Long?) {
 
 internal val buildingOrder =
     listOf(
-        "第十七号教学楼",
         "思源楼",
         "思源西楼",
         "思源东楼",
-        "第九教学楼",
-        "第八教学楼",
-        "第五教学楼",
         "逸夫教学楼",
-        "机械楼",
-        "东区二教",
         "东区一教",
+        "第八教学楼",
+        "机械楼",
+        "第十七号教学楼",
+        "第九教学楼",
+        "东区二教",
+        "第五教学楼",
     )
+
+internal fun resolveBuildingOrder(saved: List<String>): List<String> =
+    (saved.filter { it in buildingOrder } + buildingOrder).distinct()
 
 internal fun buildingAbbreviation(name: String): String =
     when (name) {
         "第十七号教学楼" -> "17"
-        "第九教学楼" -> "九"
-        "第八教学楼" -> "八"
-        "第五教学楼" -> "五"
+        "第九教学楼" -> "9"
+        "第八教学楼" -> "8"
+        "第五教学楼" -> "5"
         "思源楼" -> "SY"
         "思源西楼" -> "SX"
         "思源东楼" -> "SD"
         "逸夫教学楼" -> "YF"
-        "机械楼" -> "JX"
+        "机械楼" -> "Z"
         "东区一教" -> "D1"
         "东区二教" -> "D2"
         else -> name.take(2)

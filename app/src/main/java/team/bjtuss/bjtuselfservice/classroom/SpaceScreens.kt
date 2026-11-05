@@ -34,13 +34,19 @@ import team.bjtuss.bjtuselfservice.viewmodel.ClassroomViewModel
 
 @Composable
 fun SpaceBuildingScreen(open: (String) -> Unit) {
+    val context = LocalContext.current
+    val preferences = remember(context) { ClassroomPreferences(context) }
+    val order by preferences.buildingOrder.collectAsStateWithLifecycle(initialValue = emptyList())
+    val scope = rememberCoroutineScope()
     Scaffold(Modifier.fillMaxSize()) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             TeachingBuildingsHeader()
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                items(buildingOrder, key = { it }) { name ->
-                    TeachingBuildingCard(name) { open(name) }
-                }
+            if (order.isNotEmpty()) {
+                ReorderableBuildingList(
+                    order,
+                    onOrderChanged = { scope.launch { preferences.saveBuildingOrder(it) } },
+                    open = open,
+                )
             }
         }
     }

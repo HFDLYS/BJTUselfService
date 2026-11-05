@@ -7,6 +7,7 @@ package team.bjtuss.bjtuselfservice.classroom
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -70,10 +71,13 @@ internal fun TeachingBuildingsHeader() {
 }
 
 @Composable
-internal fun TeachingBuildingCard(buildingName: String, open: () -> Unit) {
+internal fun TeachingBuildingCard(
+    buildingName: String,
+    modifier: Modifier = Modifier,
+    open: () -> Unit,
+) {
     ElevatedCard(
-        modifier =
-            Modifier.fillMaxWidth().padding(bottom = 16.dp).combinedClickable(onClick = open),
+        modifier = modifier.fillMaxWidth().padding(bottom = 16.dp).clickable(onClick = open),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Row(
@@ -99,11 +103,6 @@ internal fun TeachingBuildingCard(buildingName: String, open: () -> Unit) {
                     buildingName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    "实时人数 / 空闲节次 / 智能规划",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Icon(
@@ -353,8 +352,7 @@ internal fun ClassroomDisplayCard(
                             "${index + 1}",
                             modifier = Modifier.clearAndSetSemantics {},
                             style = MaterialTheme.typography.labelSmall,
-                            color =
-                                if (background.luminance() > .35f) Color.Black else Color.White,
+                            color = if (background.luminance() > .35f) Color.Black else Color.White,
                             fontWeight = FontWeight.Medium,
                         )
                     }

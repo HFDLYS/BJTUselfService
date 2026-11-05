@@ -166,6 +166,14 @@ private val Context.classroomPreferences by preferencesDataStore(name = "classro
 
 class ClassroomPreferences(context: Context) {
     private val store = context.applicationContext.classroomPreferences
+    private val buildingOrderKey = stringPreferencesKey("building_order")
+    val buildingOrder =
+        store.data.map { resolveBuildingOrder(it[buildingOrderKey]?.split('\n').orEmpty()) }
+
+    suspend fun saveBuildingOrder(order: List<String>) {
+        store.edit { it[buildingOrderKey] = resolveBuildingOrder(order).joinToString("\n") }
+    }
+
     private val unlockedKey = booleanPreferencesKey("live_unlocked")
     private val favoritesKey = stringSetPreferencesKey("favorite_rooms")
     private val buildingKey = stringPreferencesKey("last_building")
