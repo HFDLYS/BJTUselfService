@@ -173,7 +173,7 @@ internal fun ClassroomSummaryCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilterChip(allSelected, reset, label = { Text("全部") })
-            FilterChip(freeOnly, toggleFree, label = { Text("当前空闲") })
+            FilterChip(freeOnly, toggleFree, label = { Text("空闲") })
             AssistChip(
                 onClick = filter,
                 label = { Text(if (selectedSlotCount == 0) "筛选" else "已选 $selectedSlotCount 节") },
@@ -237,7 +237,7 @@ internal fun ClassroomDisplayCard(
     val statusLabel =
         when {
             currentSlot < 0 -> "课间"
-            usage == SchoolUsage.FREE -> "当前空闲"
+            usage == SchoolUsage.FREE -> "空闲"
             usage == SchoolUsage.UNKNOWN -> "课表未知"
             else -> usage.title
         }
