@@ -7,7 +7,7 @@ class BuildingOrderTest {
     @Test
     fun initialOrderMatchesRequestedBuildingSequence() {
         assertEquals(
-            listOf("SY", "SX", "SD", "YF", "D1", "8", "Z", "17", "9", "D2", "5"),
+            listOf("SY", "SX", "SD", "YF", "D1", "八", "Z", "17", "九", "D2", "五"),
             resolveBuildingOrder(emptyList()).map(::buildingAbbreviation),
         )
     }

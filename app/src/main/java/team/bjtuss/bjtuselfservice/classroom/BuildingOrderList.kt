@@ -2,6 +2,7 @@ package team.bjtuss.bjtuselfservice.classroom
 
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -101,6 +102,7 @@ internal fun ReorderableBuildingList(
         modifier = Modifier.fillMaxSize(),
         userScrollEnabled = dragged == null,
         contentPadding = PaddingValues(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         items(rows, key = { it }) { name ->
             val active = name == dragged
@@ -141,7 +143,6 @@ internal fun ReorderableBuildingList(
                                         ?.offset ?: top.toInt())
                             scaleX = 1.02f
                             scaleY = 1.02f
-                            shadowElevation = 8.dp.toPx()
                         }
                     }
                     .semantics {
@@ -165,6 +166,7 @@ internal fun ReorderableBuildingList(
                                 )
                         }
                     },
+                dragging = active,
                 open = { if (dragged == null) open(name) },
             )
         }

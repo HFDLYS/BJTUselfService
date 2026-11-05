@@ -36,9 +36,9 @@ internal fun resolveBuildingOrder(saved: List<String>): List<String> =
 internal fun buildingAbbreviation(name: String): String =
     when (name) {
         "第十七号教学楼" -> "17"
-        "第九教学楼" -> "9"
-        "第八教学楼" -> "8"
-        "第五教学楼" -> "5"
+        "第九教学楼" -> "九"
+        "第八教学楼" -> "八"
+        "第五教学楼" -> "五"
         "思源楼" -> "SY"
         "思源西楼" -> "SX"
         "思源东楼" -> "SD"

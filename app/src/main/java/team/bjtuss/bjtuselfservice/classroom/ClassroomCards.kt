@@ -74,11 +74,15 @@ internal fun TeachingBuildingsHeader() {
 internal fun TeachingBuildingCard(
     buildingName: String,
     modifier: Modifier = Modifier,
+    dragging: Boolean = false,
     open: () -> Unit,
 ) {
     ElevatedCard(
-        modifier = modifier.fillMaxWidth().padding(bottom = 16.dp).clickable(onClick = open),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = modifier.fillMaxWidth().clickable(onClick = open),
+        colors =
+            CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation =
+            CardDefaults.elevatedCardElevation(defaultElevation = if (dragging) 8.dp else 1.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
