@@ -255,13 +255,15 @@ fun SpaceRoomsScreen(buildingName: String, schoolViewModel: ClassroomViewModel) 
                         state.offline,
                         matchingSlots[room.id],
                         currentSlot,
+                        isFavorite = room.id in favorites,
                         open = { roomId = room.id },
                         favorite = {
+                            val wasFavorite = room.id in favorites
                             scope.launch {
                                 preferences.favorite(room.id)
                                 Toast.makeText(
                                         context,
-                                        if (room.id in favorites) "已取消收藏" else "已收藏教室",
+                                        if (wasFavorite) "已取消收藏" else "已收藏教室",
                                         Toast.LENGTH_SHORT,
                                     )
                                     .show()

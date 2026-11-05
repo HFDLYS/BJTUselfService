@@ -229,6 +229,7 @@ internal fun ClassroomDisplayCard(
     offline: Boolean,
     school: List<Int>?,
     currentSlot: Int,
+    isFavorite: Boolean = false,
     open: () -> Unit,
     favorite: () -> Unit,
 ) {
@@ -254,7 +255,16 @@ internal fun ClassroomDisplayCard(
                     onLongClick = favorite,
                     onLongClickLabel = "收藏或取消收藏教室",
                 )
-                .padding(vertical = 4.dp),
+                .padding(vertical = 4.dp)
+                .then(
+                    if (isFavorite)
+                        Modifier.border(
+                            2.dp,
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.shapes.large,
+                        )
+                    else Modifier
+                ),
         shape = MaterialTheme.shapes.large,
         colors =
             CardDefaults.elevatedCardColors(
