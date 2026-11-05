@@ -188,10 +188,7 @@ internal fun RoomPlayback(roomId: Int, api: FreecClient = ClassroomRepository.in
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column {
-            Text("单路直播", style = MaterialTheme.typography.titleLarge)
-            Text("默认学生子码流；切换由你决定，退出或进入后台即释放。", style = MaterialTheme.typography.bodySmall)
-        }
+        Column { Text("直播", style = MaterialTheme.typography.titleLarge) }
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("student" to "学生", "teacher" to "教师", "screen" to "屏幕").forEach {
@@ -265,12 +262,6 @@ internal fun RoomPlayback(roomId: Int, api: FreecClient = ClassroomRepository.in
                     Text("全屏")
                 }
             }
-        }
-        Column {
-            Text(
-                "播放名额已满时请稍后重试。持续断网或设备不支持编码时，请手动重试或切换清晰度。",
-                style = MaterialTheme.typography.bodySmall,
-            )
         }
     }
     if (fullscreen && player != null)

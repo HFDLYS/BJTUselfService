@@ -15,7 +15,7 @@ fun BuildingScreen(navController: NavController) = SpaceBuildingScreen {
 @Composable
 fun ClassroomScreen(buildingName: String, mainViewModel: MainViewModel) =
     SpaceRoomsScreen(
-        buildingId = buildingName.toIntOrNull() ?: -1,
+        buildingName = buildingName,
         schoolViewModel = mainViewModel.classroomViewModel,
     )
 

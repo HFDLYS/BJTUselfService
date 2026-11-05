@@ -130,13 +130,6 @@ internal fun HistoryPanel(room: Classroom) {
                 item { TrendChart(history.points, metric == "占用率") }
             }
             item {
-                Text(
-                    "空白和断线表示缺样；零人是有效观测。峰值是此聚合区间内实际观测的最大人数。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            item {
                 OutlinedButton(
                     enabled = !exporting,
                     onClick = {

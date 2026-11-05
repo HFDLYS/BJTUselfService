@@ -26,6 +26,7 @@ class SpaceViewModel(private val repository: ClassroomRepository = ClassroomRepo
     private val mutable = MutableStateFlow(SpaceState())
     val state: StateFlow<SpaceState> = mutable.asStateFlow()
     private var request: Job? = null
+    private var requestedBuildingName: String? = null
 
     fun loadBuildings() {
         if (request?.isActive == true) return
@@ -61,6 +62,32 @@ class SpaceViewModel(private val repository: ClassroomRepository = ClassroomRepo
             }
     }
 
+    fun selectBuilding(name: String) {
+        if (requestedBuildingName == name && mutable.value.buildingId != null) {
+            refresh()
+            return
+        }
+        requestedBuildingName = name
+        request?.cancel()
+        mutable.value =
+            mutable.value.copy(buildingId = null, rooms = emptyList(), loading = true, error = null)
+        request =
+            viewModelScope.launch {
+                try {
+                    val cached = repository.cachedBuildings().firstOrNull { it.name == name }
+                    val id =
+                        cached?.id
+                            ?: repository.buildings().firstOrNull { it.name == name }?.id
+                            ?: throw IllegalArgumentException("Building unavailable")
+                    mutable.value = mutable.value.copy(buildingId = id)
+                    refreshRooms(id)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    mutable.value = mutable.value.copy(error = e.displayMessage(), loading = false)
+                }
+            }
+    }
+
     fun selectBuilding(id: Int) {
         if (mutable.value.buildingId == id) {
             refresh()
@@ -72,45 +99,48 @@ class SpaceViewModel(private val repository: ClassroomRepository = ClassroomRepo
     }
 
     fun refresh() {
-        val id = mutable.value.buildingId ?: return loadBuildings()
         if (request?.isActive == true) return
-        request =
-            viewModelScope.launch {
-                mutable.value = mutable.value.copy(loading = true, error = null)
-                try {
-                    if (mutable.value.rooms.isEmpty()) {
-                        val cached = repository.cachedRooms(id)
-                        if (cached.isNotEmpty())
-                            mutable.value =
-                                mutable.value.copy(
-                                    rooms = cached.map { it.room() },
-                                    offline = true,
-                                    savedAt = cached.minOf { it.savedAt },
-                                )
-                    }
-                    val rows = repository.rooms(id)
+        val id =
+            mutable.value.buildingId
+                ?: return requestedBuildingName?.let { selectBuilding(it) } ?: loadBuildings()
+        request = viewModelScope.launch { refreshRooms(id) }
+    }
+
+    private suspend fun refreshRooms(id: Int) {
+
+        mutable.value = mutable.value.copy(loading = true, error = null)
+        try {
+            if (mutable.value.rooms.isEmpty()) {
+                val cached = repository.cachedRooms(id)
+                if (cached.isNotEmpty())
                     mutable.value =
                         mutable.value.copy(
-                            rooms = rows,
-                            offline = false,
-                            savedAt = System.currentTimeMillis(),
-                            capabilities = repository.capabilities,
+                            rooms = cached.map { it.room() },
+                            offline = true,
+                            savedAt = cached.minOf { it.savedAt },
                         )
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    mutable.value =
-                        mutable.value.copy(
-                            error = e.displayMessage(),
-                            offline = mutable.value.rooms.isNotEmpty(),
-                            capabilities =
-                                if (e is FreecException && e.status == 401) emptySet()
-                                else mutable.value.capabilities,
-                        )
-                } finally {
-                    if (mutable.value.buildingId == id)
-                        mutable.value = mutable.value.copy(loading = false)
-                }
             }
+            val rows = repository.rooms(id)
+            mutable.value =
+                mutable.value.copy(
+                    rooms = rows,
+                    offline = false,
+                    savedAt = System.currentTimeMillis(),
+                    capabilities = repository.capabilities,
+                )
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            mutable.value =
+                mutable.value.copy(
+                    error = e.displayMessage(),
+                    offline = mutable.value.rooms.isNotEmpty(),
+                    capabilities =
+                        if (e is FreecException && e.status == 401) emptySet()
+                        else mutable.value.capabilities,
+                )
+        } finally {
+            if (mutable.value.buildingId == id) mutable.value = mutable.value.copy(loading = false)
+        }
     }
 
     fun pause() {

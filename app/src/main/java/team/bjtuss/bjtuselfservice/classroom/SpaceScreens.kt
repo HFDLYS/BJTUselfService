@@ -2,6 +2,7 @@
 
 package team.bjtuss.bjtuselfservice.classroom
 
+import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,14 +22,12 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import team.bjtuss.bjtuselfservice.utils.ClassroomPlanner
@@ -37,90 +36,13 @@ import team.bjtuss.bjtuselfservice.utils.PlannerRoom
 import team.bjtuss.bjtuselfservice.viewmodel.ClassroomViewModel
 
 @Composable
-fun SpaceBuildingScreen(open: (Int) -> Unit) {
-    val model: SpaceViewModel = viewModel()
-    val state by model.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val preferences = remember { ClassroomPreferences(context) }
-    val last by preferences.lastBuilding.collectAsStateWithLifecycle(initialValue = null)
-    val favoriteBuildings by
-        preferences.favoriteBuildings.collectAsStateWithLifecycle(initialValue = emptySet())
-    var onlyFavorites by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            try {
-                model.loadBuildings()
-                awaitCancellation()
-            } finally {
-                model.pause()
-            }
-        }
-    }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item { PageTitle("教室空间", "找一间合适的教室，让时间安静下来。", state.loading) { model.loadBuildings() } }
-        item {
-            Text(
-                "人数观测 · 学校课表 · 历史趋势",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        if (state.error != null) item { Notice(state.error!!) { model.loadBuildings() } }
-        if (state.offline) item { Notice("离线目录 · 缓存于 ${stampMillis(state.savedAt)}") }
-        item {
-            FilterChip(onlyFavorites, { onlyFavorites = !onlyFavorites }, label = { Text("收藏楼栋") })
-        }
-        if (state.buildings.isEmpty() && !state.loading) item { Notice("暂无教学楼目录，刷新后重试。") }
-        items(
-            state.buildings
-                .filter { it.roomCount > 0 && (!onlyFavorites || it.id in favoriteBuildings) }
-                .sortedByDescending { it.id == last },
-            key = { it.id },
-        ) { building ->
-            ElevatedCard(
-                onClick = {
-                    scope.launch { preferences.visited(building.id) }
-                    open(building.id)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-            ) {
-                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.Apartment,
-                        null,
-                        Modifier.size(32.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            building.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            "${building.roomCount} 间教室${if (building.id == last) " · 最近访问" else ""}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(
-                        onClick = { scope.launch { preferences.favoriteBuilding(building.id) } }
-                    ) {
-                        Icon(
-                            if (building.id in favoriteBuildings) Icons.Default.Star
-                            else Icons.Default.StarBorder,
-                            "收藏楼栋",
-                        )
-                    }
-                    Icon(Icons.Default.ChevronRight, "进入教学楼")
+fun SpaceBuildingScreen(open: (String) -> Unit) {
+    Scaffold(Modifier.fillMaxSize()) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+            TeachingBuildingsHeader()
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                items(buildingOrder, key = { it }) { name ->
+                    TeachingBuildingCard(name) { open(name) }
                 }
             }
         }
@@ -128,7 +50,7 @@ fun SpaceBuildingScreen(open: (Int) -> Unit) {
 }
 
 @Composable
-fun SpaceRoomsScreen(buildingId: Int, schoolViewModel: ClassroomViewModel) {
+fun SpaceRoomsScreen(buildingName: String, schoolViewModel: ClassroomViewModel) {
     val model: SpaceViewModel = viewModel()
     val state by model.state.collectAsStateWithLifecycle()
     val school by schoolViewModel.classroomMap.collectAsStateWithLifecycle()
@@ -145,15 +67,17 @@ fun SpaceRoomsScreen(buildingId: Int, schoolViewModel: ClassroomViewModel) {
     var floor by rememberSaveable { mutableStateOf<Int?>(null) }
     var minCapacity by rememberSaveable { mutableStateOf("") }
     var maxPeople by rememberSaveable { mutableStateOf("") }
-    var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    var showFilter by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableStateOf("教室名") }
+    var descending by rememberSaveable { mutableStateOf(false) }
+    var sortExpanded by remember { mutableStateOf(false) }
     var slots by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var roomId by rememberSaveable { mutableStateOf<Int?>(null) }
     var heatmap by remember { mutableStateOf(false) }
     var plan by remember { mutableStateOf<PlannerResult?>(null) }
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(buildingId) { model.selectBuilding(buildingId) }
+    LaunchedEffect(buildingName) { model.selectBuilding(buildingName) }
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             try {
@@ -173,6 +97,12 @@ fun SpaceRoomsScreen(buildingId: Int, schoolViewModel: ClassroomViewModel) {
     val usableSchool = if (schoolUsable) school else emptyMap()
     val currentSlot = currentSchoolSlot()
     val selected = state.rooms.firstOrNull { it.id == roomId }
+    val matchingSlots =
+        state.rooms.associate { it.id to matchSchoolSlots(it, state.rooms, usableSchool) }
+    val freeCount =
+        if (currentSlot >= 0 && matchingSlots.values.any { it != null })
+            state.rooms.count { matchingSlots[it.id]?.getOrNull(currentSlot) == 0 }
+        else null
     val visible =
         state.rooms
             .filter { room ->
@@ -201,218 +131,190 @@ fun SpaceRoomsScreen(buildingId: Int, schoolViewModel: ClassroomViewModel) {
                     } ?: true)
             }
             .let { rows ->
-                when (sort) {
-                    "人数" ->
-                        rows.sortedWith(
-                            compareBy<Classroom> {
-                                    state.offline ||
-                                        it.occupancy?.quality != "valid" ||
-                                        it.occupancy?.stale != false
-                                }
-                                .thenBy { it.occupancy?.count ?: Int.MAX_VALUE }
+                val comparator =
+                    when (sort) {
+                        "人数" ->
+                            compareBy<Classroom> { it.occupancy?.count ?: Int.MAX_VALUE }
                                 .thenBy { it.name }
-                        )
-                    "占用率" ->
-                        rows.sortedWith(
-                            compareBy<Classroom> {
-                                    state.offline ||
-                                        it.occupancy?.quality != "valid" ||
-                                        it.occupancy?.stale != false
-                                }
-                                .thenBy { it.occupancy?.occupancy ?: Double.MAX_VALUE }
+                        "占用率" ->
+                            compareBy<Classroom> { it.occupancy?.occupancy ?: Double.MAX_VALUE }
                                 .thenBy { it.name }
-                        )
-                    else -> rows.sortedBy { it.name }
-                }
-            }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            PageTitle(
-                state.rooms.firstOrNull()?.buildingName ?: "教室空间",
-                "人数与课表独立，点击教室查看详情。",
-                state.loading,
-            ) {
-                model.refresh()
-            }
-        }
-        item {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AssistChip(
-                    onClick = { heatmap = true },
-                    enabled = "history" in state.capabilities,
-                    label = { Text("七天热力图") },
-                    leadingIcon = { Icon(Icons.Default.GridOn, null, Modifier.size(18.dp)) },
-                )
-                AssistChip(
-                    onClick = {
-                        showAdvanced = true
-                        plan =
-                            ClassroomPlanner.plan(
-                                state.rooms
-                                    .filter { floor == null || it.floor == floor }
-                                    .map { PlannerRoom(it.name, it.capacity, it.floor) },
-                                state.rooms
-                                    .mapNotNull { room ->
-                                        matchSchoolSlots(room, state.rooms, usableSchool)?.let {
-                                            room.name to it
-                                        }
-                                    }
-                                    .toMap(),
-                                slots.toList(),
-                                minCapacity.toIntOrNull() ?: 0,
-                            )
-                    },
-                    label = { Text("少爬楼规划") },
-                )
-                AssistChip(
-                    onClick = { showAdvanced = !showAdvanced },
-                    label = { Text(if (showAdvanced) "收起筛选" else "更多筛选") },
-                    leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(18.dp)) },
-                )
-                if (unlocked)
-                    AssistChip(
-                        onClick = { scope.launch { preferences.unlock(false) } },
-                        label = { Text("隐藏画面入口") },
-                    )
-            }
-        }
-        if (state.error != null) item { Notice(state.error!!) { model.refresh() } }
-        if (state.offline)
-            item { Notice("正在显示离线缓存 · ${stampMillis(state.savedAt)}\n缓存人数不作为当前人数筛选依据。") }
-        if (!schoolUsable)
-            item { Notice("课表暂不可用，空闲筛选与规划暂停。") { schoolViewModel.refreshClassroomMap() } }
-        item {
-            OutlinedTextField(
-                query,
-                { query = it },
-                label = { Text("搜索本楼教室") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-            )
-        }
-        item {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(favoriteOnly, { favoriteOnly = !favoriteOnly }, label = { Text("收藏") })
-                FilterChip(
-                    freeOnly,
-                    { freeOnly = !freeOnly },
-                    label = { Text("当前节次空闲") },
-                    enabled = freeOnly || schoolUsable && currentSlot >= 0,
-                )
-                if (showAdvanced) {
-                    FilterChip(floor == null, { floor = null }, label = { Text("全部楼层") })
-                    state.rooms
-                        .mapNotNull { it.floor }
-                        .distinct()
-                        .sorted()
-                        .forEach { value ->
-                            FilterChip(
-                                floor == value,
-                                { floor = value },
-                                label = { Text("$value 层") },
-                            )
+                        else -> compareBy { it.name }
+                    }
+                rows.sortedWith(if (descending) comparator.reversed() else comparator).let { ordered
+                    ->
+                    if (sort == "教室名") ordered
+                    else
+                        ordered.sortedBy {
+                            state.offline ||
+                                it.occupancy?.quality != "valid" ||
+                                it.occupancy?.stale != false
                         }
                 }
             }
-        }
-        if (showAdvanced) {
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        minCapacity,
-                        { minCapacity = it.filter(Char::isDigit).take(4) },
-                        label = { Text("容量至少") },
-                        modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        maxPeople,
-                        { maxPeople = it.filter(Char::isDigit).take(4) },
-                        label = { Text("观测人数至多") },
-                        modifier = Modifier.weight(1f),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                    )
-                }
-            }
-            item {
-                Text("选择需要空闲的节次（也用于规划）", style = MaterialTheme.typography.labelMedium)
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    repeat(7) { index ->
-                        FilterChip(
-                            index in slots,
-                            { slots = if (index in slots) slots - index else slots + index },
-                            label = { Text("第 ${index + 1} 节") },
-                            enabled = index in slots || schoolUsable,
+    val allSelected =
+        !freeOnly &&
+            slots.isEmpty() &&
+            minCapacity.isEmpty() &&
+            maxPeople.isEmpty() &&
+            floor == null &&
+            query.isBlank() &&
+            !favoriteOnly
+    val resetFilters = {
+        query = ""
+        favoriteOnly = false
+        freeOnly = false
+        floor = null
+        minCapacity = ""
+        maxPeople = ""
+        slots = emptySet<Int>()
+    }
+    Scaffold(Modifier.fillMaxSize()) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+            ClassroomSummaryCard(
+                buildingName,
+                state.rooms.mapNotNull { it.occupancy?.observedAt }.maxOrNull(),
+                java.time.Instant.ofEpochMilli(tick)
+                    .atZone(java.time.ZoneId.of("Asia/Shanghai"))
+                    .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+                currentSlot,
+                freeCount,
+                allSelected,
+                freeOnly,
+                slots.size,
+                reset = resetFilters,
+                toggleFree = {
+                    freeOnly = !freeOnly
+                    slots = emptySet()
+                },
+                filter = { showFilter = true },
+                plan = {
+                    plan =
+                        ClassroomPlanner.plan(
+                            state.rooms
+                                .filter { floor == null || it.floor == floor }
+                                .map { PlannerRoom(it.name, it.capacity, it.floor) },
+                            state.rooms
+                                .mapNotNull { room ->
+                                    matchingSlots[room.id]?.let { room.name to it }
+                                }
+                                .toMap(),
+                            slots.toList(),
+                            minCapacity.toIntOrNull() ?: 0,
+                        )
+                },
+                refresh = { model.refresh() },
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box {
+                    Button(onClick = { sortExpanded = true }) {
+                        Text(sort, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    DropdownMenu(sortExpanded, { sortExpanded = false }) {
+                        listOf("教室名", "占用率", "人数").forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option) },
+                                onClick = {
+                                    sort = option
+                                    sortExpanded = false
+                                },
+                            )
+                        }
+                        HorizontalDivider()
+                        if ("history" in state.capabilities)
+                            DropdownMenuItem(
+                                text = { Text("七天热力图") },
+                                onClick = {
+                                    sortExpanded = false
+                                    heatmap = true
+                                },
+                            )
+                        DropdownMenuItem(
+                            text = { Text("刷新人数") },
+                            onClick = {
+                                sortExpanded = false
+                                model.refresh()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("刷新学校课表") },
+                            onClick = {
+                                sortExpanded = false
+                                schoolViewModel.refreshClassroomMap()
+                            },
                         )
                     }
                 }
-            }
-            item {
-                TextButton(
-                    onClick = {
-                        floor = null
-                        minCapacity = ""
-                        maxPeople = ""
-                        slots = emptySet()
-                        freeOnly = false
-                        favoriteOnly = false
-                    }
-                ) {
-                    Text("重置筛选")
+                IconButton(onClick = { descending = !descending }) {
+                    Icon(
+                        if (descending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                        "切换排序方向",
+                    )
                 }
             }
-        }
-        item {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("${visible.size} 间", style = MaterialTheme.typography.labelMedium)
-                listOf("教室名", "人数", "占用率").forEach { option ->
-                    FilterChip(sort == option, { sort = option }, label = { Text(option) })
+            if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                state.error?.let { message -> item { Notice(message) { model.refresh() } } }
+                if (state.offline) item { Notice("离线缓存 · ${stampMillis(state.savedAt)}") }
+                if (visible.isEmpty() && !state.loading) item { Notice("没有符合条件的教室，试试减少节次或降低容量要求") }
+                items(visible, key = { it.id }) { room ->
+                    ClassroomDisplayCard(
+                        room,
+                        state.offline,
+                        matchingSlots[room.id],
+                        currentSlot,
+                        open = { roomId = room.id },
+                        favorite = {
+                            scope.launch {
+                                preferences.favorite(room.id)
+                                Toast.makeText(
+                                        context,
+                                        if (room.id in favorites) "已取消收藏" else "已收藏教室",
+                                        Toast.LENGTH_SHORT,
+                                    )
+                                    .show()
+                            }
+                        },
+                    )
                 }
             }
-        }
-        if (visible.isEmpty() && !state.loading) item { Notice("没有符合条件的教室。未知课表和未知人数不会被当成空闲或零人。") }
-        items(visible, key = { it.id }) { room ->
-            RoomCard(
-                room,
-                state.offline,
-                matchSchoolSlots(room, state.rooms, usableSchool),
-                currentSlot,
-                room.id in favorites,
-                favoriteAction = { scope.launch { preferences.favorite(room.id) } },
-                open = { roomId = room.id },
-            )
         }
     }
+    if (showFilter)
+        ClassroomFilterDialog(
+            state.rooms,
+            query,
+            favoriteOnly,
+            floor,
+            minCapacity,
+            maxPeople,
+            slots,
+            close = { showFilter = false },
+            apply = { q, f, level, capacity, count, periods ->
+                query = q
+                favoriteOnly = f
+                floor = level
+                minCapacity = capacity
+                maxPeople = count
+                slots = periods
+                freeOnly = false
+                showFilter = false
+            },
+        )
     if (selected != null)
         RoomDetail(
             selected,
             state.offline,
-            matchSchoolSlots(selected, state.rooms, usableSchool),
+            matchingSlots[selected.id],
             unlocked && "live" in state.capabilities,
             "history" in state.capabilities,
             onClose = { roomId = null },
         )
-    if (heatmap) HeatmapDialog(buildingId) { heatmap = false }
+    if (heatmap) HeatmapDialog(state.buildingId ?: -1) { heatmap = false }
     plan?.let { result ->
         AlertDialog(
             onDismissRequest = { plan = null },
@@ -440,78 +342,138 @@ fun SpaceRoomsScreen(buildingId: Int, schoolViewModel: ClassroomViewModel) {
 }
 
 @Composable
-private fun RoomCard(
-    room: Classroom,
-    offline: Boolean,
-    school: List<Int>?,
-    slot: Int,
-    favorite: Boolean,
-    favoriteAction: (() -> Unit)? = null,
-    open: () -> Unit,
+private fun ClassroomFilterDialog(
+    rooms: List<Classroom>,
+    query: String,
+    favorites: Boolean,
+    floor: Int?,
+    capacity: String,
+    people: String,
+    slots: Set<Int>,
+    close: () -> Unit,
+    apply: (String, Boolean, Int?, String, String, Set<Int>) -> Unit,
 ) {
-    RoomCardContent(room, offline, school, slot, favorite, favoriteAction ?: {}, open)
-}
-
-@Composable
-private fun RoomCardContent(
-    room: Classroom,
-    offline: Boolean,
-    school: List<Int>?,
-    slot: Int,
-    favorite: Boolean,
-    favoriteAction: () -> Unit,
-    open: () -> Unit,
-) {
-    ElevatedCard(
-        onClick = open,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-    ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        room.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        "${room.floor?.let { "$it 层" } ?: "楼层未知"} · 容量 ${room.capacity}",
-                        style = MaterialTheme.typography.bodySmall,
+    var draftQuery by remember { mutableStateOf(query) }
+    var draftFavorites by remember { mutableStateOf(favorites) }
+    var draftFloor by remember { mutableStateOf(floor) }
+    var draftCapacity by remember { mutableStateOf(capacity) }
+    var draftPeople by remember { mutableStateOf(people) }
+    var draftSlots by remember { mutableStateOf(slots) }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("筛选空闲教室") },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item { Text("选择节次（可多选，要求这些节次全部空闲）", style = MaterialTheme.typography.bodySmall) }
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        repeat(7) { index ->
+                            FilterChip(
+                                index in draftSlots,
+                                {
+                                    draftSlots =
+                                        if (index in draftSlots) draftSlots - index
+                                        else draftSlots + index
+                                },
+                                label = {
+                                    Text(
+                                        "第${index + 1}节",
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+                item {
+                    OutlinedTextField(
+                        draftCapacity,
+                        { draftCapacity = it.filter(Char::isDigit).take(4) },
+                        label = { Text("最小容量") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                IconButton(onClick = favoriteAction) {
-                    Icon(
-                        if (favorite) Icons.Default.Star else Icons.Default.StarBorder,
-                        if (favorite) "取消收藏" else "收藏",
+                item {
+                    OutlinedTextField(
+                        draftQuery,
+                        { draftQuery = it },
+                        label = { Text("教室名称") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                item {
+                    OutlinedTextField(
+                        draftPeople,
+                        { draftPeople = it.filter(Char::isDigit).take(4) },
+                        label = { Text("观测人数至多") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                item {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        FilterChip(
+                            draftFloor == null,
+                            { draftFloor = null },
+                            label = { Text("全部楼层") },
+                        )
+                        rooms
+                            .mapNotNull { it.floor }
+                            .distinct()
+                            .sorted()
+                            .forEach { level ->
+                                FilterChip(
+                                    draftFloor == level,
+                                    { draftFloor = level },
+                                    label = { Text("$level 层") },
+                                )
+                            }
+                    }
+                }
+                item {
+                    FilterChip(
+                        draftFavorites,
+                        { draftFavorites = !draftFavorites },
+                        label = { Text("只看收藏") },
+                    )
+                }
+                item {
+                    Text(
+                        "当前仅包含今天的课表数据",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            Text(
-                "${room.occupancy?.count?.toString() ?: "—"} / ${room.capacity} 人",
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                (if (offline) "离线缓存 · " else "") + observationLabel(room.occupancy),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                "观测于 ${stamp(room.occupancy?.observedAt)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                when (school?.getOrNull(slot)) {
-                    0 -> "当前节次：课表空闲"
-                    null,
-                    -1 -> if (slot < 0) "当前不在课表节次内" else "当前节次：课表未知"
-                    else -> "当前节次：课表占用"
-                },
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-    }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    apply(
+                        draftQuery,
+                        draftFavorites,
+                        draftFloor,
+                        draftCapacity,
+                        draftPeople,
+                        draftSlots,
+                    )
+                }
+            ) {
+                Text("应用")
+            }
+        },
+        dismissButton = { TextButton(onClick = close) { Text("取消") } },
+    )
 }
 
 @Composable
@@ -545,67 +507,20 @@ private fun RoomDetail(
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                         )
-                        Text(room.buildingName, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "${room.buildingName} · ${room.floor?.let { "$it 层" } ?: "楼层未知"}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                     IconButton(onClick = onClose) { Icon(Icons.Default.Close, "关闭教室详情") }
                 }
-                ScrollableTabRow(tab, edgePadding = 16.dp) {
+                TabRow(tab) {
                     tabs.forEachIndexed { index, title ->
                         Tab(tab == index, { tab = index }, text = { Text(title) })
                     }
                 }
                 when (tabs[tab]) {
-                    "概况" ->
-                        LazyColumn(
-                            contentPadding = PaddingValues(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            item {
-                                Text(
-                                    room.occupancy?.count?.toString() ?: "—",
-                                    fontSize = 64.sp,
-                                    fontWeight = FontWeight.Light,
-                                )
-                                Text("最近观测人数 / 标定容量 ${room.capacity}")
-                            }
-                            item {
-                                Notice(
-                                    (if (offline) "离线缓存 · " else "") +
-                                        observationLabel(room.occupancy)
-                                )
-                            }
-                            item {
-                                Text(
-                                    "观测时间  ${stamp(room.occupancy?.observedAt)}\n最近尝试  ${stamp(room.occupancy?.attemptedAt)}\n楼层  ${room.floor?.toString() ?: "未知"}"
-                                )
-                            }
-                            item {
-                                Text("学校课表", style = MaterialTheme.typography.titleMedium)
-                                Text("${school?.let { "节次状态独立于人数观测" } ?: "暂无可信课表，不能推定空闲"}")
-                            }
-                            item {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    repeat(7) { index ->
-                                        Text(
-                                            "第 ${index + 1} 节    " +
-                                                when (school?.getOrNull(index)) {
-                                                    0 -> "空闲"
-                                                    null,
-                                                    -1 -> "未知"
-                                                    else -> "占用"
-                                                }
-                                        )
-                                    }
-                                }
-                            }
-                            item {
-                                Text(
-                                    "人数为模型估算；刷新只读取已采集结果。",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                    "概况" -> ClassroomOverview(room, offline, school)
                     "趋势" -> HistoryPanel(room)
                     "画面" -> RoomPlayback(room.id)
                 }
